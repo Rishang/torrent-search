@@ -1,31 +1,29 @@
-import re
-import time
+import logging
+import os
 import platform
-import subprocess
+import re
 import string
-from functools import wraps
+import subprocess
+import time
 from concurrent.futures import ThreadPoolExecutor
+from functools import wraps
 
 import requests
-from rapidfuzz import fuzz
 from prompt_toolkit.completion import Completer, Completion
 from rich import print as pprint
+from rich.logging import RichHandler
 
 requests_session = requests.Session()
 
-import logging
-import os
-from rich.logging import RichHandler
-
 
 def _logger(flag: str = "", format: str = ""):
-    if format == "" or format == None:
+    if format == "" or format is None:
         format = "%(levelname)s|%(name)s| %(message)s"
 
     # message
     logger = logging.getLogger(__name__)
 
-    if os.environ.get(flag) != None:
+    if os.environ.get(flag) is not None:
         logger.setLevel(logging.DEBUG)
     else:
         logger.setLevel(logging.INFO)
@@ -230,7 +228,7 @@ def threads(funct, data, max_workers=5, return_result: bool = True):
     results = []
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future = executor.map(funct, data)
-        if return_result == True:
+        if return_result:
             for i in future:
                 results.append(i)
     return results

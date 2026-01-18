@@ -1,31 +1,28 @@
-[tool.poetry]
-name = "scrap-movies"
-version = "0.1.5"
-description = ""
-authors = ["Your Name <you@example.com>"]
+[project]
+name = "torrent-search"
+version = "0.1.0"
+description = "Add your description here"
 readme = "README.md"
-packages = [{include = "scrap_movies"}]
+requires-python = ">=3.13"
+dependencies = [
+    "bs4>=0.0.2",
+    "lxml>=6.0.2",
+    "prompt-toolkit>=3.0.52",
+    "rapidfuzz>=3.14.3",
+    "requests>=2.32.5",
+    "rich>=14.2.0",
+    "streamlit>=1.53.0",
+    "streamlit-searchbox>=0.1.24",
+]
 
-[tool.poetry.scripts]
-serve = "scrap_movies.start:run_server"
-
-[tool.poetry.dependencies]
-python = "^3.11"
-streamlit-searchbox = "^0.1.14"
-streamlit = "^1.37.1"
-prompt-toolkit = "^3.0.39"
-bs4 = "^0.0.1"
-requests = "^2.31.0"
-rich = "^13.5.3"
-rapidfuzz = "^3.3.1"
-types-requests = "^2.31.0.6"
-lxml = "^4.9.3"
-
-[tool.poetry.group.dev.dependencies]
-black = "^23.9.1"
-mypy = "^1.5.1"
-types-requests = "*"
+[dependency-groups]
+dev = [
+    "types-requests>=2.32.4.20260107",
+]
 
 [build-system]
-requires = ["poetry-core"]
-build-backend = "poetry.core.masonry.api"
+requires = ["setuptools>=42"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["scrap_movies*"]

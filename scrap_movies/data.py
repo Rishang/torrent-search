@@ -1,14 +1,15 @@
 import re
 import time
 import urllib.parse
-from typing import final
+from dataclasses import dataclass, field
+from typing import Optional, final
 
-import requests
-from lxml import etree
 import bs4.element
+import requests
 from bs4 import BeautifulSoup
+from lxml import etree
 
-from scrap_movies.utils import requests_session, clean_query, log
+from scrap_movies.utils import clean_query, log, requests_session
 
 headers = {
     "accept": "*/*",
@@ -23,9 +24,6 @@ headers = {
     "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/117.0.0.0 Safari/537.36",
     "x-requested-with": "XMLHttpRequest",
 }
-
-from dataclasses import dataclass, field
-from typing import Optional
 
 
 @dataclass
@@ -134,7 +132,7 @@ class ModelTorrent:
         return []
 
     def __search_url__(self, query):
-        if self.available_categories.get(self.category) == None:
+        if self.available_categories.get(self.category) is None:
             raise Exception(f"Category not found: {self.category}")
         return f"{self.host}/{self.available_categories[self.category].format(query=query)}"
 

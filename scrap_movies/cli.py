@@ -77,7 +77,7 @@ def main():
             values=[(i, i.quality) for i in torrents],
         ).run()
 
-        if torrent == None:
+        if torrent is None:
             return
     else:
         torrent = torrents[0]
@@ -86,7 +86,7 @@ def main():
         print(f"[green]Opening magnet link for : {torrent.title}[/green]")
         open_magnet_link(torrent.url)
     else:
-        with open(f"{TMP_DIR}/{torrent.title.replace(' ','-')}.torrent", "wb") as f:
+        with open(f"{TMP_DIR}/{torrent.title.replace(' ', '-')}.torrent", "wb") as f:
             d = requests.get(torrent.url).content
             print(f"Saved torrent: {f.name}")
             f.write(d)

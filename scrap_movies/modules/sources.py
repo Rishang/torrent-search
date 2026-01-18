@@ -106,7 +106,8 @@ class YtsMovie(ModelTorrent):
 
                 try:
                     title = _a.attrib.get("oldtitle") + " - " + _a[0].text + " #YTS"
-                except:
+                except Exception as e:
+                    log.error(f"Error: {e}")
                     title = _a.attrib.get("oldtitle")
 
                 data.append(TypeQuery(host=self.host, url=url, title=title))
@@ -316,7 +317,8 @@ class PirateBay(ModelTorrent):
                 _a = item.select_one("td div a")
                 log.debug(f"Title: {_a.text}, category: {category}")
                 title = _a.text
-            except:
+            except Exception as e:
+                log.error(f"Error: {e}")
                 continue
             url = _a.attrs["href"]
             magnet_url = item.select_one("td:nth-child(2) > a:nth-child(2)").attrs[

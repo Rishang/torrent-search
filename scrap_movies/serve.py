@@ -38,17 +38,17 @@ ts = TorrentSearch(
 def highlight_words(text: str, words: list[str]) -> str:
     text_words = text.split(" ")
     for word in words:
-        for l in range(len(text_words)):
-            tw_title = text_words[l].title()
+        for word_index in range(len(text_words)):
+            tw_title = text_words[word_index].title()
             w_title = word.title()
             if tw_title == w_title:
-                text_words[
-                    l
-                ] = f'<span style="color:#cc7f27;font-weight: bold">{w_title}</span>'
-            elif text_words[l] == word:
-                text_words[
-                    l
-                ] = f'<span style="color:#cc7f27;font-weight: bold">{word}</span>'
+                text_words[word_index] = (
+                    f'<span style="color:#cc7f27;font-weight: bold">{w_title}</span>'
+                )
+            elif text_words[word_index] == word:
+                text_words[word_index] = (
+                    f'<span style="color:#cc7f27;font-weight: bold">{word}</span>'
+                )
 
     return " ".join(text_words)
 
@@ -86,7 +86,7 @@ if search_result := selected_value:
             r0, r1, r2, r3, r4 = _d.columns(col_ratios)
             log.debug(f"Obj {i}")
             r0.write(
-                f'<span style="color:#f59542;font-weight: bold">{c+1}.</span>',
+                f'<span style="color:#f59542;font-weight: bold">{c + 1}.</span>',
                 unsafe_allow_html=True,
             )
             title = highlight_words(i._title_clean, selected_value.split(" "))
@@ -97,7 +97,7 @@ if search_result := selected_value:
                 )
             else:
                 r1.write(
-                    f'<b style="color:#f5cc5d">{title.replace("5 1","5.1")}</b>',
+                    f'<b style="color:#f5cc5d">{title.replace("5 1", "5.1")}</b>',
                     unsafe_allow_html=True,
                 )
 
@@ -129,7 +129,7 @@ if search_result := selected_value:
                     </script>
                     """,
                     height=0,
-                    width=0
+                    width=0,
                     # , unsafe_allow_html=True
                 )
             # webbrowser.open(data[0].url)
