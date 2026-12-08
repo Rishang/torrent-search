@@ -157,6 +157,9 @@ class YtsTv(ModelTorrent):
     """
 
     MAX_TV_TORRENTS = 15
+    # the site sorts by relevance and most of the tail is stream-only titles with no
+    # torrents, without a cap they would fill the top 15 and push out other sources
+    MAX_RESULTS = 5
 
     # shared by all instances so the site cookies survive Streamlit reruns
     session = new_session()
@@ -235,7 +238,7 @@ class YtsTv(ModelTorrent):
                     img=(card.select_one("img") or {}).get("src", ""),
                 )
             )
-        return data
+        return data[: self.MAX_RESULTS]
 
     def describe(self, selected: TypeQuery) -> list[TypeTorrent]:
         super().describe(selected)

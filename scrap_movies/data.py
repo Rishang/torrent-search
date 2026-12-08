@@ -98,22 +98,21 @@ class ModelTorrent:
             "book": None,
         }
 
-    def request(self, url, headers=headers, timeout=15, retry=5, params={}):
+    def request(self, url, headers=headers, timeout=15, params={}):
         if (cached := cache.load(url, params)) is not None:
             return cached
 
-        for _ in range(retry):
-            try:
-                response = requests_session.get(
-                    url, headers=headers, timeout=timeout, params=params
-                )
-                cache.save(url, params, response)
-                return response
-            except niquests.exceptions.ConnectionError:
-                log.error(f"Connection Error: {url}")
-                continue
+        # the session already retries connection resets, no extra loop here
+        try:
+            response = requests_session.get(
+                url, headers=headers, timeout=timeout, params=params
+            )
+        except niquests.exceptions.ConnectionError:
+            log.error(f"Connection Error: {url}")
+            return None
 
-        # return response
+        cache.save(url, params, response)
+        return response
 
     @final
     def search(self, query: str) -> list[TypeQuery]:
@@ -139,7 +138,7 @@ class ModelTorrent:
         return f"{self.host}/{self.available_categories[self.category].format(query=query)}"
 
     def get_dom(self, url, _etree: bool = True, parser="html.parser") -> etree._Element:
-        webpage = self.request(url, headers=self.headers, timeout=15, retry=10)
+        webpage = self.request(url, headers=self.headers, timeout=15)
         soup = BeautifulSoup(webpage.content, parser)
         if _etree:
             dom = etree.HTML(str(soup))

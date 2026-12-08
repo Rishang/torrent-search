@@ -9,6 +9,20 @@ from scrap_movies.utils import get_google_suggestions, log
 st.set_page_config(layout="wide", page_title="Torrent Hunt 🦊", page_icon="🐌")
 
 
+def open_magnet(url: str) -> None:
+    log.info("Opening: magnet ")
+    components.html(
+        f"""
+        <script>
+            console.log("{url}");
+            window.open("{url}", "_blank");
+        </script>
+        """,
+        height=0,
+        width=0,
+    )
+
+
 def search(searchterm: str) -> list:
     return get_google_suggestions(searchterm) if searchterm else []
 
@@ -63,6 +77,7 @@ if search_result := selected_value:
         if search_key in searches:
             results_all, results = searches[search_key]
         else:
+            st.session_state.pop("pick", None)  # the old picker belongs to the old search
             results_all = ts.search(selected_value)
             results: list[TypeQuery] = ts.sort(selected_value, obj_arg="title")
             if results_all:  # an empty search is not kept, so the next click retries it
@@ -135,16 +150,20 @@ if search_result := selected_value:
                 if not data:
                     st.warning("No magnet link found for this title, try another one.")
                     continue
-                log.info("Opening: magnet ")
-                components.html(
-                    f"""
-                    <script>
-                        console.log("{data[0].url}");
-                        window.open("{data[0].url}", "_blank");
-                    </script>
-                    """,
-                    height=0,
-                    width=0,
-                    # , unsafe_allow_html=True
-                )
+                if len(data) == 1:
+                    st.session_state.pop("pick", None)
+                    open_magnet(data[0].url)
+                else:  # several qualities / packs, let the user choose like the CLI does
+                    st.session_state.pick = (i.title, data)
             # webbrowser.open(data[0].url)
+
+    if pick := st.session_state.get("pick"):
+        pick_title, pick_data = pick
+        st.divider()
+        choice = st.selectbox(
+            f"Which torrent for **{pick_title}**?",
+            range(len(pick_data)),
+            format_func=lambda n: f"{pick_data[n].quality} | {pick_data[n].size_bytes}",
+        )
+        if st.button("Open magnet", type="primary"):
+            open_magnet(pick_data[choice].url)

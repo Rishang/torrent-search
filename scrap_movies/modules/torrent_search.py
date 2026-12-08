@@ -96,7 +96,7 @@ class TorrentSearch:
         return " ".join(cleaned.split()) or original  # "trailer" alone stays "trailer"
 
     def search(self, text):
-        def task(i):
+        def task(i) -> list[TypeQuery]:
             try:
                 log.info(f"searching: {i}")
                 model: TorrentSearch = self.models[i]
@@ -104,23 +104,22 @@ class TorrentSearch:
 
                 r = model.search(text)
                 log.info(f"results: {i}, {len(r)}")
-                self.search_results.extend(r)
+                return r
             except niquests.exceptions.ReadTimeout:
                 log.error(f"timeout: {i}")
-                ...
             except niquests.exceptions.ConnectionError:
                 log.error(f"connection error: {i}")
-                ...
             except IndexError:
                 log.error(f"index error: {i}")
-                ...
             except Exception as e:
                 log.error(f"error: {e} - {i}")
-                ...
+            return []
 
-        threads(task, data=self.models.keys(), max_workers=10)
+        per_source = threads(task, data=self.models.keys(), max_workers=10)
 
-        self.search_results = list(set(self.search_results))
+        # source order, deduped by title. A set (or the order threads finish in)
+        # would shuffle results on every run and sort() then cuts at 15 at random.
+        self.search_results = list(dict.fromkeys(i for r in per_source for i in r))
         return self.search_results
 
     def describe(self, selected: TypeQuery) -> list[TypeTorrent]:
