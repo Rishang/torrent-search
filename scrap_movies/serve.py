@@ -56,9 +56,22 @@ def highlight_words(text: str, words: list[str]) -> str:
 if search_result := selected_value:
     with st.spinner("Wait for it... ⏳"):
         selected_value = ts.filter_query(selected_value)
-        results_all = ts.search(selected_value)
+
+        # every click reruns this script, only search again for a new query or category
+        searches = st.session_state.setdefault("searches", {})
+        search_key = (selected_value, ts.category)
+        if search_key in searches:
+            results_all, results = searches[search_key]
+        else:
+            results_all = ts.search(selected_value)
+            results: list[TypeQuery] = ts.sort(selected_value, obj_arg="title")
+            if results_all:  # an empty search is not kept, so the next click retries it
+                searches[search_key] = (results_all, results)
+                if len(searches) > 10:
+                    del searches[next(iter(searches))]  # drop the oldest
+
         st.write(
-            f"Results for: <b>{selected_value}</b> - <span style='color:#52dec7'>Total results: <b>{len(ts.search_results)}</b> </span>",
+            f"Results for: <b>{selected_value}</b> - <span style='color:#52dec7'>Total results: <b>{len(results_all)}</b> </span>",
             unsafe_allow_html=True,
         )
 
@@ -69,11 +82,6 @@ if search_result := selected_value:
         col2.write("<b>📦</b>", unsafe_allow_html=True)
         col3.write("<b>🌱 / 🐌</b>", unsafe_allow_html=True)
         col4.write("<b>Magnet</b>", unsafe_allow_html=True)
-
-        results: list[TypeQuery] = ts.sort(
-            selected_value,
-            obj_arg="title",
-        )
 
         if show_all:
             results = results_all
@@ -119,7 +127,14 @@ if search_result := selected_value:
 
             _d.write("\n")
             if r4.button("Open", key=i.title, type="primary"):
-                data = ts.describe(i)
+                try:
+                    data = ts.describe(i)
+                except Exception as e:
+                    log.error(f"describe failed: {e}")
+                    data = []
+                if not data:
+                    st.warning("No magnet link found for this title, try another one.")
+                    continue
                 log.info("Opening: magnet ")
                 components.html(
                     f"""

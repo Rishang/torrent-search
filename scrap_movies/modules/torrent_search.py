@@ -84,10 +84,16 @@ class TorrentSearch:
         )
 
     def filter_query(self, query: str) -> str:
-        """Remove unwanted terms from query"""
+        """Remove unwanted terms from query, same words in = same query out.
+
+        Searches and the response cache are keyed on this text, so case and
+        spacing must not make two equal queries look different.
+        """
+        original = " ".join(query.lower().split())
+        cleaned = original
         for i in self.ignore_query_terms:
-            query = query.replace(i, "")
-        return query
+            cleaned = cleaned.replace(i, "")
+        return " ".join(cleaned.split()) or original  # "trailer" alone stays "trailer"
 
     def search(self, text):
         def task(i):
