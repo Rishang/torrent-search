@@ -1,10 +1,13 @@
+import hashlib
+import re
 import urllib.parse
 
+import requests
 from bs4 import BeautifulSoup
 from lxml.etree import _Element
 
 from scrap_movies.data import ModelTorrent, TypeQuery, TypeTorrent
-from scrap_movies.utils import log
+from scrap_movies.utils import log, threads
 
 """
 YTS sources
@@ -13,6 +16,7 @@ YTS sources
 sources = {
     "yts": "https://yts.mx",  # www.yts.nz
     "ytsmovie": "https://ytstvmovies.me",
+    "ytstv": "https://ytstv.cc",
     "1337x": "https://1337x.to",
     "kickass": "https://kattracker.com",
     "piratebay": "https://thepiratebay0.org",
@@ -136,6 +140,171 @@ class YtsMovie(ModelTorrent):
             if i.attrib.get("href")
         ]
         return data
+
+
+class YtsTv(ModelTorrent):
+    """
+    ytstv.cc
+
+    The site hands out a session cookie on `/` and then answers every other
+    page with a small proof-of-work page (find `n` so that
+    sha256(f"{token}.{n}") starts with "000", then set it as the
+    `__Host-ytsv` cookie). `_get` does both steps like a browser would.
+
+    Movies: search -> /watch-movie/?k=.. -> one magnet per quality.
+    TV:     search -> /watch-tv/?k=..    -> torrent list -> /torrent/?k=.. -> magnet.
+    """
+
+    MAX_TV_TORRENTS = 15
+
+    # shared by all instances so the site cookies survive Streamlit reruns
+    session = requests.Session()
+
+    def __init__(self, host=sources["ytstv"]) -> None:
+        super().__init__()
+        self.host = host
+        self.available_categories["movie"] = "search"
+        self.available_categories["tv"] = "search"
+        self.session.headers["User-Agent"] = self.headers["user-agent"]
+
+    def _solve_challenge(self, html: str) -> str | None:
+        token = re.search(r'var t="([^"]+)"', html)
+        if token is None:
+            return None
+        for n in range(200_000):
+            digest = hashlib.sha256(f"{token.group(1)}.{n}".encode()).hexdigest()
+            if digest.startswith("000"):
+                return f"{token.group(1)}.{n}"
+        return None
+
+    def _get(self, url: str, params: dict | None = None) -> requests.Response:
+        domain = urllib.parse.urlparse(self.host).hostname
+        response = None
+        for _ in range(4):
+            if not self.session.cookies.get("__Host-ytn"):
+                self.session.get(self.host + "/", timeout=20)
+
+            response = self.session.get(
+                url, params=params, headers={"Referer": self.host + "/"}, timeout=20
+            )
+
+            if "crypto.subtle" in response.text and "Loading&hellip;" in response.text:
+                solution = self._solve_challenge(response.text)
+                if solution is None:
+                    break
+                self.session.cookies.set(
+                    "__Host-ytsv", solution, domain=domain, path="/", secure=True
+                )
+            elif response.status_code == 404 and "location.replace" in response.text:
+                # no / invalid session cookie, the site bounces to "/"
+                self.session.cookies.clear()
+            else:
+                response.raise_for_status()
+                return response
+
+        raise RuntimeError(f"ytstv: could not get past the site check for {url}")
+
+    def _soup(self, url: str, params: dict | None = None) -> BeautifulSoup:
+        return BeautifulSoup(self._get(url, params).text, "html.parser")
+
+    def pre_search(self, query: str) -> list[TypeQuery]:
+        if self.available_categories.get(self.category) is None:
+            raise Exception(f"Category not found: {self.category}")
+        cat = "tv" if self.category == "tv" else "movies"
+
+        soup = self._soup(
+            f"{self.host}/search",
+            params={"q": urllib.parse.unquote(query), "cat": cat},
+        )
+
+        data = []
+        for card in soup.select('div[data-fp="res"] a.yc'):
+            href, key, title = card.get("href"), card.get("data-yq"), card.get("title")
+            if not (href and key and title):
+                continue
+            data.append(
+                TypeQuery(
+                    host=self.host,
+                    url=f"{self.host}{href}{key}",
+                    title=f"{title} #YTSTV",
+                    img=(card.select_one("img") or {}).get("src", ""),
+                )
+            )
+        return data
+
+    def describe(self, selected: TypeQuery) -> list[TypeTorrent]:
+        super().describe(selected)
+        soup = self._soup(selected.url)
+
+        if "/watch-tv/" in selected.url:
+            return self._describe_tv(selected, soup)
+        return self._describe_movie(selected, soup)
+
+    def _describe_movie(
+        self, selected: TypeQuery, soup: BeautifulSoup
+    ) -> list[TypeTorrent]:
+        data = []
+        for row in soup.select('div.q[id^="q-"]'):
+            magnet = row.select_one('a[href^="magnet:"]')
+            if magnet is None:
+                continue
+            name = row.select_one(".qn")
+            detail = row.select_one(".qt")
+            size = row.select_one(".sp b")
+            quality = " ".join(
+                i.get_text(strip=True) for i in (name, detail) if i is not None
+            )
+            data.append(
+                TypeTorrent(
+                    title=selected.title,
+                    url=magnet["href"],
+                    size_bytes=size.get_text() if size else "",
+                    quality=quality,
+                    is_magent=True,
+                )
+            )
+        return data
+
+    def _describe_tv(
+        self, selected: TypeQuery, soup: BeautifulSoup
+    ) -> list[TypeTorrent]:
+        rows = []
+        for tr in soup.select("main tbody tr"):
+            link = tr.select_one('td.name a[data-yq][href="/torrent/"]')
+            if link is None:
+                continue
+            seeds = tr.select_one("td.s")
+            rows.append(
+                {
+                    "title": link.get("title") or link.get_text(strip=True),
+                    "url": f"{self.host}/torrent/{link['data-yq']}",
+                    "size": (tr.select_one("td.r.nw") or tr).get_text(strip=True),
+                    "seeds": seeds.get_text(strip=True) if seeds else "",
+                }
+            )
+
+        rows.sort(
+            key=lambda r: int(r["seeds"]) if r["seeds"].isdigit() else 0, reverse=True
+        )
+        rows = rows[: self.MAX_TV_TORRENTS]
+
+        def fetch(row: dict) -> TypeTorrent | None:
+            try:
+                magnet = self._soup(row["url"]).select_one('a[href^="magnet:"]')
+            except Exception as e:
+                log.error(f"ytstv: {row['url']}: {e}")
+                return None
+            if magnet is None:
+                return None
+            return TypeTorrent(
+                title=row["title"],
+                url=magnet["href"],
+                size_bytes=row["size"],
+                quality=f"{row['title']} | {row['size']} | {row['seeds']} seeds",
+                is_magent=True,
+            )
+
+        return [t for t in threads(fetch, rows, max_workers=5) if t is not None]
 
 
 """

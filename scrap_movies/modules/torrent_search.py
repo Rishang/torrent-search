@@ -3,7 +3,15 @@ import urllib.parse
 
 from scrap_movies.utils import threads, sort_by_match, log
 from scrap_movies.data import TypeQuery, TypeTorrent, ModelTorrent
-from modules.sources import YtsMx, YtsMovie, X1337, KickAss, TDownloadInfo, PirateBay
+from modules.sources import (
+    YtsMx,
+    YtsMovie,
+    YtsTv,
+    X1337,
+    KickAss,
+    TDownloadInfo,
+    PirateBay,
+)
 
 banned_terms = (
     "hdcam",
@@ -28,6 +36,7 @@ class TorrentSearch:
     def __init__(self, category="movie"):
         _YtsMx = YtsMx()
         _YtsMovie = YtsMovie()
+        _YtsTv = YtsTv()
         _X1337 = X1337()
         _KickAss = KickAss()
         _PirateBay = PirateBay()
@@ -37,6 +46,7 @@ class TorrentSearch:
             # YTS
             _YtsMx.host: _YtsMx,
             _YtsMovie.host: _YtsMovie,
+            _YtsTv.host: _YtsTv,
             # NON YTS
             _X1337.host: _X1337,
             _KickAss.host: _KickAss,
