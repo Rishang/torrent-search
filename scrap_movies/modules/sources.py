@@ -2,12 +2,13 @@ import hashlib
 import re
 import urllib.parse
 
-import requests
+import niquests
 from bs4 import BeautifulSoup
 from lxml.etree import _Element
 
+from scrap_movies import cache
 from scrap_movies.data import ModelTorrent, TypeQuery, TypeTorrent
-from scrap_movies.utils import log, threads
+from scrap_movies.utils import log, new_session, threads
 
 """
 YTS sources
@@ -158,7 +159,7 @@ class YtsTv(ModelTorrent):
     MAX_TV_TORRENTS = 15
 
     # shared by all instances so the site cookies survive Streamlit reruns
-    session = requests.Session()
+    session = new_session()
 
     def __init__(self, host=sources["ytstv"]) -> None:
         super().__init__()
@@ -177,7 +178,10 @@ class YtsTv(ModelTorrent):
                 return f"{token.group(1)}.{n}"
         return None
 
-    def _get(self, url: str, params: dict | None = None) -> requests.Response:
+    def _get(self, url: str, params: dict | None = None) -> niquests.Response:
+        if (cached := cache.load(url, params)) is not None:
+            return cached
+
         domain = urllib.parse.urlparse(self.host).hostname
         response = None
         for _ in range(4):
@@ -200,6 +204,7 @@ class YtsTv(ModelTorrent):
                 self.session.cookies.clear()
             else:
                 response.raise_for_status()
+                cache.save(url, params, response)
                 return response
 
         raise RuntimeError(f"ytstv: could not get past the site check for {url}")

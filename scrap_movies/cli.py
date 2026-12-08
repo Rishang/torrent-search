@@ -1,6 +1,6 @@
 import os
 
-import requests
+import niquests
 from prompt_toolkit import PromptSession
 from prompt_toolkit.shortcuts import radiolist_dialog
 from rich import print
@@ -87,7 +87,7 @@ def main():
         open_magnet_link(torrent.url)
     else:
         with open(f"{TMP_DIR}/{torrent.title.replace(' ', '-')}.torrent", "wb") as f:
-            d = requests.get(torrent.url).content
+            d = niquests.get(torrent.url).content
             print(f"Saved torrent: {f.name}")
             f.write(d)
 

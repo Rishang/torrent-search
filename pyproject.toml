@@ -7,18 +7,17 @@ requires-python = ">=3.14"
 dependencies = [
     "bs4>=0.0.2",
     "lxml>=6.0.2",
+    "niquests>=3.21.3",
     "prompt-toolkit>=3.0.52",
     "rapidfuzz>=3.14.3",
-    "requests>=2.32.5",
     "rich>=14.2.0",
     "streamlit>=1.68.0",
     "streamlit-searchbox>=0.1.24",
+    "tinydb>=4.9.0",
 ]
 
 [dependency-groups]
-dev = [
-    "types-requests>=2.32.4.20260107",
-]
+dev = []
 
 [build-system]
 requires = ["setuptools>=42"]

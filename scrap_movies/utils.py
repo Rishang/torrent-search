@@ -8,12 +8,20 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from functools import wraps
 
-import requests
+import niquests
+from niquests import RetryConfiguration
 from prompt_toolkit.completion import Completer, Completion
 from rich import print as pprint
 from rich.logging import RichHandler
 
-requests_session = requests.Session()
+
+def new_session() -> niquests.Session:
+    # HTTP/2 + HTTP/3 come with niquests. The torrent sites reset ~1 in 4 fresh
+    # connections, retrying inside the session recovers in about a second.
+    return niquests.Session(retries=RetryConfiguration(total=3, backoff_factor=0.2))
+
+
+requests_session = new_session()
 
 
 def _logger(flag: str = "", format: str = ""):

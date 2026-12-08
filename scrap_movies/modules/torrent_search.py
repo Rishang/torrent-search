@@ -1,4 +1,4 @@
-import requests
+import niquests
 import urllib.parse
 
 from scrap_movies.utils import threads, sort_by_match, log
@@ -60,10 +60,10 @@ class TorrentSearch:
 
         self.search_results: list[TypeQuery] = []
         self.ignore_query_terms = (
-            "cast",
             "casts",
-            "review",
+            "cast",
             "reviews",
+            "review",
             "trailers",
             "trailer",
             "clips",
@@ -73,8 +73,8 @@ class TorrentSearch:
             "rotten tomatoes",
             "ratings",
             "rating",
-            "watch online",
             "watch online free",
+            "watch online",
             "imdb",
             "download",
             "movie",
@@ -99,10 +99,10 @@ class TorrentSearch:
                 r = model.search(text)
                 log.info(f"results: {i}, {len(r)}")
                 self.search_results.extend(r)
-            except requests.exceptions.ReadTimeout:
+            except niquests.exceptions.ReadTimeout:
                 log.error(f"timeout: {i}")
                 ...
-            except requests.exceptions.ConnectionError:
+            except niquests.exceptions.ConnectionError:
                 log.error(f"connection error: {i}")
                 ...
             except IndexError:
@@ -127,7 +127,7 @@ class TorrentSearch:
             try:
                 self.host = host
                 return self.models[host].describe(selected)
-            except requests.exceptions.ReadTimeout:
+            except niquests.exceptions.ReadTimeout:
                 return []
         else:
             log.debug(host)

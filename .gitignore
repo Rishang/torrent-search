@@ -160,3 +160,5 @@ cython_debug/
 #.idea/
 tmp/
 temp/
+# TinyDB response cache
+db.json

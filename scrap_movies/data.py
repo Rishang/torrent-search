@@ -1,14 +1,14 @@
 import re
-import time
 import urllib.parse
 from dataclasses import dataclass, field
 from typing import Optional, final
 
 import bs4.element
-import requests
+import niquests
 from bs4 import BeautifulSoup
 from lxml import etree
 
+from scrap_movies import cache
 from scrap_movies.utils import clean_query, log, requests_session
 
 headers = {
@@ -99,16 +99,18 @@ class ModelTorrent:
         }
 
     def request(self, url, headers=headers, timeout=15, retry=5, params={}):
+        if (cached := cache.load(url, params)) is not None:
+            return cached
+
         for _ in range(retry):
             try:
                 response = requests_session.get(
                     url, headers=headers, timeout=timeout, params=params
                 )
+                cache.save(url, params, response)
                 return response
-            except requests.exceptions.ConnectionError:
+            except niquests.exceptions.ConnectionError:
                 log.error(f"Connection Error: {url}")
-                time.sleep(5)
-                # return self.request(url=url)
                 continue
 
         # return response
